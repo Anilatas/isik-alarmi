@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Işık Alarmı</string>
+    <string name="title_main">Işık Alarmı</string>
+    <string name="alarm_time">Alarm saati</string>
+    <string name="threshold_title">Işık eşiği</string>
+    <string name="threshold_value">Eşik: %1$d lux</string>
+    <string name="live_lux">Şu anki ışık: %1$d lux</string>
+    <string name="no_sensor">Bu cihazda ışık sensörü yok</string>
+    <string name="use_current">Şu anki ışığı eşik yap</string>
+    <string name="set_alarm">Alarmı kur</string>
+    <string name="cancel_alarm">Alarmı iptal et</string>
+    <string name="test_alarm">Şimdi dene</string>
+    <string name="alarm_set_for">Alarm kuruldu: %1$s</string>
+    <string name="alarm_cancelled">Alarm iptal edildi</string>
+    <string name="hint_main">Alarmı kapatmak için ortam ışığı eşiğin üstünde %1$d saniye kesintisiz kalmalı.</string>
+    <string name="alarm_title">Uyan!</string>
+    <string name="alarm_hint">Işığı aç veya perdeyi çek. Işık eşiğin üstünde %1$d saniye kesintisiz kalmalı.</string>
+    <string name="alarm_status_dark">Çok karanlık</string>
+    <string name="alarm_status_ok">Işık yeterli, devam et…</string>
+    <string name="alarm_lux">Işık: %1$d lux / Eşik: %2$d lux</string>
+    <string name="alarm_seconds">%1$d / %2$d sn</string>
+    <string name="emergency">Acil kapat</string>
+    <string name="emergency_question">Acil kapatmak için çöz: %1$d × %2$d = ?</string>
+    <string name="emergency_submit">Kapat</string>
+    <string name="emergency_wrong">Yanlış cevap</string>
+    <string name="alarm_waiting_sensor">Sensörden veri bekleniyor…</string>
+    <string name="ready_title">Arka planda çalışma durumu</string>
+    <string name="chk_sensor">Işık sensörü var</string>
+    <string name="chk_notif">Bildirim izni</string>
+    <string name="chk_fsi">Kilit ekranında tam ekran açma izni</string>
+    <string name="chk_battery">Pil kısıtlaması yok</string>
+    <string name="fix_perms">Eksik izinleri tamamla</string>
+    <string name="app_settings">Uygulama ayarlarını aç</string>
+    <string name="ready_ok">Her şey hazır</string>
+    <string name="ready_missing_warning">Eksik izinler var, alarm güvenilir çalmayabilir. "Eksik izinleri tamamla"ya bas.</string>
+    <string name="notif_channel">Alarm</string>
+    <string name="notif_text">Alarm çalıyor, ışığı aç</string>
+</resources>

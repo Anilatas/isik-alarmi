@@ -128,7 +128,7 @@
 
   <main id="list" aria-label="Alarm listesi"></main>
 
-  <div class="warnbox">Alarm çalsın diye uygulama açık ve ekran açık kalmalı. Uygulamayı kapatırsan veya telefon uykuya geçerse alarm çalmaz. Alarm kuruluyken ekranın uyumasını engellemeye çalışırım.</div>
+  <div class="warnbox">Uygulamayı son uygulamalardan kapatma. Ekran kapalıyken alarm çalmaya çalışır, ama ışığı ölçebilmek için ekranı açıp uygulamayı ön plana getirmen gerekir. Alarm kuruluyken ekranın uyumasını engellemeye çalışırım.</div>
 </div>
 
 <button class="fab" id="fab" aria-label="Alarm ekle">
@@ -167,7 +167,6 @@
     <label for="sSource">Işık kaynağı</label>
     <select id="sSource">
       <option value="sensor">Işık sensörü (Android Chrome)</option>
-      <option value="camera">Ön kamera (iPhone ve diğerleri)</option>
       <option value="sim">Simülasyon (kaydırıcı, test için)</option>
     </select>
     <div class="note" id="sNote"></div>
@@ -183,6 +182,24 @@
   <div class="field">
     <label for="sHold">Kesintisiz ışık süresi (saniye)</label>
     <input type="number" id="sHold" min="5" max="300" inputmode="numeric">
+  </div>
+  <div class="field">
+    <label for="sVol">Alarm sesi: <span id="sVolLabel"></span></label>
+    <input type="range" id="sVol" min="10" max="100">
+    <div class="note">Telefonun medya sesini de aç; buradaki seviye onun içindeki ses düzeyidir.</div>
+  </div>
+  <div class="field">
+    <label for="sCut">Işık gelince sesi kıs: <span id="sCutLabel"></span></label>
+    <input type="range" id="sCut" min="0" max="80">
+    <div class="note">Işık eşiğin üstüne çıkınca ses bu kadar azalır. Işık gidince veya hiç ışık yokken alarm tam ayarladığın sesle çalar.</div>
+    <div class="btns" style="margin-top:8px"><button class="btn ghost" id="sSound">Sesi dene</button></div>
+  </div>
+  <div class="field">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+      <span class="lbl" style="margin:0">Arka plan modu</span>
+      <button class="sw" id="sBg" role="switch" aria-checked="true" aria-label="Arka plan modu"></button>
+    </div>
+    <div class="note">Alarm kuruluyken duyulmayacak kadar hafif bir ses çalıp uygulamanın arka planda ve ekran kapalıyken de uyanık kalmasına çalışır. Pili biraz daha harcar. Telefonun pil ayarı uygulamayı kısıtlıyorsa işe yaramaz: Ayarlar'da bu uygulama için pil kısıtlamasını kaldır ve son uygulamalar ekranında uygulamayı kilitle (menü adları telefona göre değişir).</div>
   </div>
   <div class="field">
     <div class="lbl">Şu anki ışık</div>
@@ -236,30 +253,35 @@
   // ---------- Işık kaynakları ----------
   const SOURCES = {
     sensor: { name: 'lux', min: 10, max: 10000, log: true,
-      note: 'Telefonun gerçek ışık sensörünü kullanır. Chrome (Android) gerekir; bazı sürümlerde chrome://flags içinde "Generic Sensor Extra Classes" açık olmalı.' },
-    camera: { name: 'parlaklık', min: 0, max: 255, log: false,
-      note: 'Ön kameranın görüntü parlaklığını ölçer (0-255). Kamera izni ister. Kamera otomatik pozlama yaptığı için sensörden daha az güvenilirdir; telefonu yüzü tavana bakacak şekilde bırak.' },
+      note: 'Telefonun gerçek ışık sensörünü kullanır. Chrome bunu varsayılan olarak kapalı tutar: adres çubuğuna chrome://flags yaz, "Generic Sensor Extra Classes" ara, Enabled yap ve Chrome\'u yeniden başlat. Sensör sadece uygulama ekranda görünürken ölçer.' },
     sim: { name: 'birim', min: 0, max: 100, log: false,
       note: 'Gerçek ölçüm yok; kaydırıcıyla ışığı sen taklit edersin. Mantığı denemek için.' }
   };
-  const defaultSource = () =>
-    'AmbientLightSensor' in window ? 'sensor' : (navigator.mediaDevices ? 'camera' : 'sim');
+  const defaultSource = () => 'sensor';
+  const NO_SENSOR_MSG = 'Işık sensörü bu tarayıcıda kapalı. Chrome adres çubuğuna chrome://flags yaz, "Generic Sensor Extra Classes" ara, Enabled yap ve Chrome\'u yeniden başlat.';
+  function sensorErr(e) {
+    const n = (e && (e.name || e.message)) || '';
+    if (n === 'NotAllowedError') return 'Işık sensörü izni kapalı. Chrome site ayarlarından "Hareket sensörleri" iznini aç.';
+    if (n === 'NotReadableError') return 'Telefon ışık sensörünü bu tarayıcıya vermiyor.';
+    return 'Işık sensörü açılamadı (' + n + ').';
+  }
 
   // ---------- Kayıt ----------
   const KEY = 'isik-alarmi-v1';
   let data = { alarms: [], fired: {},
-    settings: { source: defaultSource(), pos: { sensor: 40, camera: 50, sim: 50 }, sim: 10, hold: 30 } };
+    settings: { source: defaultSource(), pos: { sensor: 40, sim: 50 }, sim: 10, hold: 30, vol: 100, cut: 40, bg: true } };
   try {
     const d = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (d) {
       data.alarms = Array.isArray(d.alarms) ? d.alarms : [];
       data.fired = d.fired || {};
       Object.assign(data.settings, d.settings || {});
-      data.settings.pos = Object.assign({ sensor: 40, camera: 50, sim: 50 }, (d.settings || {}).pos);
+      data.settings.pos = Object.assign({ sensor: 40, sim: 50 }, (d.settings || {}).pos);
     }
   } catch (_) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} };
   const S = data.settings;
+  if (!SOURCES[S.source]) S.source = 'sensor';      // eski sürümdeki kamera seçeneği kaldırıldı
   const holdMs = () => (Number(qp.get('hold')) || S.hold || 30) * 1000;
 
   const thrValue = (key = S.source) => {
@@ -283,48 +305,18 @@
     const key = S.source;
     activeSource = key;
     if (key === 'sim') { setLevel(S.sim); return; }
-    if (key === 'sensor') {
-      if (!('AmbientLightSensor' in window)) {
-        activeSource = null;
-        throw new Error('Bu tarayıcıda ışık sensörü desteği yok. Ayarlardan kamerayı veya simülasyonu seç.');
-      }
-      try {
-        const sensor = new AmbientLightSensor({ frequency: 4 });
-        await new Promise((resolve, reject) => {
-          sensor.addEventListener('reading', () => setLevel(sensor.illuminance));
-          sensor.addEventListener('error', e => reject(e.error));
-          sensor.addEventListener('activate', resolve, { once: true });
-          sensor.start();
-        });
-        stopSource = () => sensor.stop();
-      } catch (e) {
-        activeSource = null;
-        throw new Error('Işık sensörü açılamadı (' + (e.name || e.message) + '). Ayarlardan kamerayı veya simülasyonu dene.');
-      }
-      return;
-    }
-    // kamera
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 64, height: 64 }, audio: false });
-    } catch (e) {
-      activeSource = null;
-      throw new Error('Kamera açılamadı: ' + (e.name || e.message));
-    }
-    const video = document.createElement('video');
-    video.muted = true; video.playsInline = true; video.srcObject = stream;
-    await video.play();
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 32;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    const timer = setInterval(() => {
-      ctx.drawImage(video, 0, 0, 32, 32);
-      const d = ctx.getImageData(0, 0, 32, 32).data;
-      let sum = 0;
-      for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-      setLevel(sum / (d.length / 4));
-    }, 250);
-    stopSource = () => { clearInterval(timer); stream.getTracks().forEach(t => t.stop()); };
+    if (!('AmbientLightSensor' in window)) { activeSource = null; throw new Error(NO_SENSOR_MSG); }
+    let sensor;
+    try { sensor = new AmbientLightSensor({ frequency: 4 }); }
+    catch (e) { activeSource = null; throw new Error(sensorErr(e)); }
+    stopSource = () => { try { sensor.stop(); } catch (_) {} };
+    sensor.addEventListener('reading', () => setLevel(sensor.illuminance));
+    await new Promise((resolve, reject) => {
+      const t = setTimeout(resolve, 3000);       // sayfa gizliyse etkinleşmeyi bekleme
+      sensor.addEventListener('activate', () => { clearTimeout(t); resolve(); }, { once: true });
+      sensor.addEventListener('error', e => { clearTimeout(t); reject(e.error); }, { once: true });
+      sensor.start();
+    }).catch(e => { stopActiveSource(); throw new Error(sensorErr(e)); });
   }
   function stopActiveSource() {
     if (stopSource) { try { stopSource(); } catch (_) {} }
@@ -332,34 +324,43 @@
   }
 
   // ---------- Ses ve titreşim ----------
-  let audioCtx = null, beepTimer = null;
+  let audioCtx = null, master = null, beepTimer = null;
   function unlockAudio() {
     try {
-      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        master = audioCtx.createGain(); master.gain.value = 0; master.connect(audioCtx.destination);
+      }
       if (audioCtx.state === 'suspended') audioCtx.resume();
     } catch (_) {}
   }
+  const loudGain = () => S.vol / 100;
+  function setVolume(g, fast) {
+    if (master) master.gain.setTargetAtTime(g, audioCtx.currentTime, fast ? 0.02 : 0.4);
+  }
   function beep() {
-    if (!audioCtx) return;
+    if (!audioCtx || !master) return;
     const t = audioCtx.currentTime;
     for (let i = 0; i < 3; i++) {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
       o.type = 'square'; o.frequency.value = 880;
       g.gain.setValueAtTime(0.0001, t + i * 0.25);
-      g.gain.exponentialRampToValueAtTime(0.25, t + i * 0.25 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.7, t + i * 0.25 + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.25 + 0.18);
-      o.connect(g).connect(audioCtx.destination);
+      o.connect(g).connect(master);
       o.start(t + i * 0.25); o.stop(t + i * 0.25 + 0.2);
     }
     if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   }
-  const startSound = () => { unlockAudio(); beep(); beepTimer = setInterval(beep, 1200); };
-  const stopSound = () => { clearInterval(beepTimer); beepTimer = null; if (navigator.vibrate) navigator.vibrate(0); };
-  document.addEventListener('pointerdown', unlockAudio, { once: true });
+  // İlk çalışta (ışık yokken) sen ne ayarladıysan o sesle çalar.
+  const startSound = () => { unlockAudio(); setVolume(loudGain(), true); beep(); beepTimer = setInterval(beep, 1200); };
+  const stopSound = () => { clearInterval(beepTimer); beepTimer = null; setVolume(0, true); if (navigator.vibrate) navigator.vibrate(0); };
+  document.addEventListener('pointerdown', () => { unlockAudio(); syncKeepAlive(); }, { once: true });
 
   // ---------- Ekranı açık tut ----------
   let wakeLock = null;
   async function syncAwake() {
+    syncKeepAlive();
     const need = ringing || data.alarms.some(a => a.on);
     if (need && !wakeLock && 'wakeLock' in navigator) {
       try {
@@ -370,7 +371,54 @@
       wakeLock.release().catch(() => {}); wakeLock = null;
     }
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncAwake(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    syncAwake();
+    // Sensör sayfa gizliyken ölçmez; ekrana dönünce yeniden başlat.
+    if (ringing && S.source !== 'sim') startSource().catch(e => { sourceError = e.message; });
+  });
+
+  // ---------- Arka plan modu ----------
+  // Duyulmayacak kadar hafif bir ses döngüsü: tarayıcı sayfayı arka planda/ekran kapalıyken dondurmasın diye.
+  const keep = new Audio('data:audio/wav;base64,UklGRmQfAABXQVZFZm10IBAAAAABAAEAoA8AAEAfAAACABAAZGF0YUAfAAAAAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/wAAAgAFAAcACQAMAA4AEQATABUAFwAZABsAHQAeACAAIQAjACQAJQAmACYAJwAnACcAKAAnACcAJwAmACYAJQAkACMAIQAgAB4AHQAbABkAFwAVABMAEQAOAAwACQAHAAUAAgAAAP7/+//5//f/9P/y/+//7f/r/+n/5//l/+P/4v/g/9//3f/c/9v/2v/a/9n/2f/Z/9j/2f/Z/9n/2v/a/9v/3P/d/9//4P/i/+P/5f/n/+n/6//t/+//8v/0//f/+f/7//7/AAACAAUABwAJAAwADgARABMAFQAXABkAGwAdAB4AIAAhACMAJAAlACYAJgAnACcAJwAoACcAJwAnACYAJgAlACQAIwAhACAAHgAdABsAGQAXABUAEwARAA4ADAAJAAcABQACAAAA/v/7//n/9//0//L/7//t/+v/6f/n/+X/4//i/+D/3//d/9z/2//a/9r/2f/Z/9n/2P/Z/9n/2f/a/9r/2//c/93/3//g/+L/4//l/+f/6f/r/+3/7//y//T/9//5//v//v8AAAIABQAHAAkADAAOABEAEwAVABcAGQAbAB0AHgAgACEAIwAkACUAJgAmACcAJwAnACgAJwAnACcAJgAmACUAJAAjACEAIAAeAB0AGwAZABcAFQATABEADgAMAAkABwAFAAIAAAD+//v/+f/3//T/8v/v/+3/6//p/+f/5f/j/+L/4P/f/93/3P/b/9r/2v/Z/9n/2f/Y/9n/2f/Z/9r/2v/b/9z/3f/f/+D/4v/j/+X/5//p/+v/7f/v//L/9P/3//n/+//+/w==');
+  keep.loop = true;
+  let keepWanted = false;
+  function syncKeepAlive() {
+    keepWanted = !!S.bg && (ringing || data.alarms.some(a => a.on));
+    if (keepWanted) {
+      keep.play().then(() => {
+        if (!('mediaSession' in navigator)) return;
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: 'Işık Alarmı', artist: ringing ? 'Alarm çalıyor' : 'Alarm kurulu',
+          artwork: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }]
+        });
+        try { navigator.mediaSession.setActionHandler('pause', () => {}); } catch (_) {}
+      }).catch(() => {});       // kullanıcı ekrana dokunana kadar tarayıcı izin vermeyebilir
+    } else keep.pause();
+  }
+  keep.addEventListener('pause', () => { if (keepWanted) keep.play().catch(() => {}); });
+
+  // ---------- Bildirim (ekran kapalıyken alarmı ekrana getirir) ----------
+  function askNotify() {
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+  }
+  async function showRingNotification(a) {
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted' || !('serviceWorker' in navigator)) return;
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) reg.showNotification('Uyan!', {
+        body: (a.label || 'Alarm') + ' · ' + pad(a.h) + ':' + pad(a.m) + ' · Işığı aç, uygulamaya dokun',
+        tag: 'isik-alarm', renotify: true, requireInteraction: true,
+        vibrate: [300, 150, 300, 150, 300], icon: 'icon-192.png', badge: 'icon-192.png'
+      });
+    } catch (_) {}
+  }
+  async function clearRingNotification() {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) (await reg.getNotifications({ tag: 'isik-alarm' })).forEach(n => n.close());
+    } catch (_) {}
+  }
 
   // ---------- Alarm hesapları ----------
   const dateKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -455,14 +503,14 @@
   async function toggle(a) {
     a.on = !a.on;
     if (a.on) {
-      markPast(a); unlockAudio();
+      markPast(a); unlockAudio(); askNotify();
       const t = nextOccurrence(a);
       toast('Alarm ' + fmtDur(t - new Date()) + ' sonra çalacak');
       verifySource();
     }
     save(); render(); syncAwake();
   }
-  // Işık kaynağı çalışıyor mu diye alarm kurarken bir kez dene (kamera izni gibi)
+  // Işık kaynağı çalışıyor mu diye alarm kurarken bir kez dene
   async function verifySource() {
     if (ringing || activeSource) return;
     try {
@@ -522,7 +570,7 @@
     if (a) Object.assign(a, { h, m, days, label, on: true });
     else { a = { id: uid(), h, m, days, label, on: true }; data.alarms.push(a); }
     markPast(a);
-    unlockAudio();
+    unlockAudio(); askNotify();
     save(); closeSheets(); render(); syncAwake();
     toast('Alarm ' + fmtDur(nextOccurrence(a) - new Date()) + ' sonra çalacak');
     verifySource();
@@ -542,6 +590,9 @@
     $('sSim').value = S.sim;
     $('sSimLabel').textContent = fmtLevel(S.sim);
     $('sHold').value = S.hold;
+    $('sVol').value = S.vol; $('sVolLabel').textContent = '%' + S.vol;
+    $('sCut').value = S.cut; $('sCutLabel').textContent = '%' + S.cut + ' azalır';
+    $('sBg').setAttribute('aria-checked', String(!!S.bg));
     $('sLive').textContent = '—';
     document.querySelectorAll('.holdSec').forEach(e => { e.textContent = holdMs() / 1000; });
   }
@@ -559,6 +610,17 @@
   $('sHold').onchange = () => {
     S.hold = Math.min(300, Math.max(5, Number($('sHold').value) || 30)); $('sHold').value = S.hold; save();
     document.querySelectorAll('.holdSec').forEach(e => { e.textContent = holdMs() / 1000; });
+  };
+  $('sVol').oninput = () => { S.vol = Number($('sVol').value); $('sVolLabel').textContent = '%' + S.vol; save(); };
+  $('sCut').oninput = () => { S.cut = Number($('sCut').value); $('sCutLabel').textContent = '%' + S.cut + ' azalır'; save(); };
+  $('sSound').onclick = () => {
+    unlockAudio(); setVolume(loudGain(), true); beep();
+    setTimeout(() => { if (!ringing) setVolume(0, true); }, 1300);
+  };
+  $('sBg').onclick = () => {
+    S.bg = !S.bg; save();
+    $('sBg').setAttribute('aria-checked', String(S.bg));
+    syncKeepAlive();
   };
   async function startPreview() {
     onLevel = v => { $('sLive').textContent = fmtLevel(v); };
@@ -597,6 +659,7 @@
     document.body.style.overflow = 'hidden';
     syncAwake();
     startSound();
+    showRingNotification(a);
     onLevel = () => {};
     ringTimer = setInterval(tick, 250);
     tick();
@@ -606,7 +669,10 @@
   function tick() {
     if (S.source === 'sim' && activeSource === 'sim') setLevel(Number($('rSim').value));
     const now = performance.now();
-    const above = !!activeSource && level >= threshold;
+    // Sensör sayfa gizliyken ölçmez; eski değer sayacı yanlışlıkla ilerletmesin.
+    const above = !!activeSource && !document.hidden && level >= threshold;
+    // Işık varken ses kısılır, ışık yokken veya gidince ayarladığın sese döner.
+    if (audioCtx) setVolume(above ? loudGain() * (1 - S.cut / 100) : loudGain(), false);
     aboveSince = above ? (aboveSince === null ? now : aboveSince) : null;   // altına düşerse sayaç sıfırlanır
     const prog = aboveSince === null ? 0 : now - aboveSince;
     const hold = holdMs();
@@ -624,7 +690,7 @@
   function dismiss() {
     ringing = false;
     clearInterval(ringTimer); ringTimer = null;
-    stopSound(); stopActiveSource();
+    stopSound(); stopActiveSource(); clearRingNotification();
     $('ring').classList.add('hidden');
     document.body.style.overflow = '';
     syncAwake(); render();
@@ -692,10 +758,13 @@
     $('installCard').classList.remove('hidden');
   }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !ringing) location.reload(); });
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
-  window.__isikAlarm = { get ringing() { return ringing; }, get alarms() { return data.alarms; } }; // test kancası
+  window.__isikAlarm = { get ringing() { return ringing; }, get alarms() { return data.alarms; },
+    get gain() { return master ? master.gain.value : null; }, get keepPlaying() { return !keep.paused; } }; // test kancası
 })();
 </script>
 </body>

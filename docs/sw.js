@@ -1,6 +1,6 @@
 // Işık Alarmı servis çalışanı: uygulama dosyalarını önbelleğe alır, internetsiz de açılır.
 // Dosyaları değiştirirsen aşağıdaki sürüm numarasını artır ki telefonlar yenisini alsın.
-const CACHE = 'isik-alarmi-v1';
+const CACHE = 'isik-alarmi-v2';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -26,6 +26,17 @@ self.addEventListener('fetch', e => {
         return res;
       }).catch(() => cached);
       return cached || fresh;
+    })
+  );
+});
+
+// Alarm bildirimine dokununca uygulamayı öne getir.
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+      for (const c of list) { if ('focus' in c) return c.focus(); }
+      return self.clients.openWindow('./');
     })
   );
 });

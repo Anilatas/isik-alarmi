@@ -38,3 +38,7 @@ içinden çıkan `app-debug.apk`'yı telefonda aç ("bilinmeyen kaynaklardan yü
 - Tekrarlayan alarm (her gün / hafta içi)
 - Özel zil sesi seçimi
 - Uygulama ikonu (varsayılan ikon kullanılır)
+
+## Web uygulaması (PWA)
+`docs/` klasörü GitHub Pages ile yayınlanır: https://anilatas.github.io/isik-alarmi/
+Tarayıcıda açıp "Yükle" ile telefona uygulama olarak eklenir.

@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e8590c">
+<meta name="description" content="Alarmı kapatmak için ortam ışığının eşiğin üstünde kesintisiz kalmasını isteyen alarm uygulaması.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Işık Alarmı">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Işık Alarmı</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --text: #1d1c1a; --muted: #77736b; --line: #e6e3dc;
+    --accent: #e8590c; --accent-ink: #ffffff; --on: #2b9348; --chip: #efece5; --danger: #c92a2a;
+    --shadow: 0 1px 2px rgba(0,0,0,.06), 0 6px 18px rgba(0,0,0,.06);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121214; --card: #1c1c20; --text: #f0eee9; --muted: #9a968d; --line: #2c2c32;
+      --chip: #2a2a30; --danger: #ff6b6b; --shadow: 0 1px 2px rgba(0,0,0,.5);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 0 16px calc(110px + env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 520px; margin: 0 auto; }
+  button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .hidden { display: none !important; }
+
+  /* ---- Üst bölüm ---- */
+  .top { display: flex; align-items: flex-start; justify-content: space-between; padding: calc(18px + env(safe-area-inset-top)) 0 10px; }
+  .top h1 { margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.5px; }
+  .top p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .icon-btn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--card); border: 1px solid var(--line); }
+  .icon-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---- Alarm listesi ---- */
+  #list { display: grid; gap: 12px; margin-top: 8px; }
+  .alarm { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; box-shadow: var(--shadow); text-align: left; width: 100%; }
+  .alarm.off .time, .alarm.off .label { opacity: .45; }
+  .time { font-size: 46px; font-weight: 300; letter-spacing: -1px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .label { color: var(--muted); font-size: 14px; min-height: 20px; }
+  .chips { display: flex; gap: 4px; margin-top: 6px; flex-wrap: wrap; grid-column: 1 / -1; align-items: center; }
+  .chip { min-width: 30px; height: 26px; padding: 0 6px; border-radius: 13px; background: var(--chip); color: var(--muted); font-size: 12px; font-weight: 600; display: inline-grid; place-items: center; }
+  .chip.on { background: var(--accent); color: var(--accent-ink); }
+  .once { font-size: 13px; color: var(--muted); }
+  .sw { width: 54px; height: 32px; border-radius: 16px; background: var(--chip); border: 1px solid var(--line); position: relative; transition: background .2s; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+  .sw[aria-checked="true"] { background: var(--on); border-color: var(--on); }
+  .sw[aria-checked="true"]::after { transform: translateX(22px); }
+  .empty { text-align: center; color: var(--muted); padding: 56px 10px; }
+  .empty b { display: block; color: var(--text); font-size: 18px; margin-bottom: 4px; }
+
+  .fab { position: fixed; right: max(20px, calc(50% - 240px)); bottom: calc(22px + env(safe-area-inset-bottom)); width: 62px; height: 62px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 20px rgba(232,89,12,.45); display: grid; place-items: center; z-index: 5; }
+  .fab svg { width: 30px; height: 30px; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+
+  /* ---- Alt panel ---- */
+  .back { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 10; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 11; max-height: 92vh; overflow-y: auto; background: var(--card); border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); max-width: 560px; margin: 0 auto; animation: up .22s ease-out; }
+  @keyframes up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .sheet h2 { margin: 0 0 14px; font-size: 20px; }
+  .field { margin-bottom: 16px; }
+  .field > label, .field > .lbl { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  input[type=time] { width: 100%; font-size: 44px; font-weight: 300; text-align: center; padding: 8px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-variant-numeric: tabular-nums; }
+  input[type=text], input[type=number], select { width: 100%; font-size: 16px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .day { height: 42px; border-radius: 12px; background: var(--chip); font-weight: 600; font-size: 13px; color: var(--muted); }
+  .day[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .quick button { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); font-size: 13px; }
+  .btn { width: 100%; padding: 14px; border-radius: 14px; font-weight: 700; background: var(--accent); color: var(--accent-ink); }
+  .btn.ghost { background: var(--chip); color: var(--text); font-weight: 600; }
+  .btn.danger { background: transparent; color: var(--danger); font-weight: 600; }
+  .btns { display: grid; gap: 8px; margin-top: 6px; }
+  .btns.two { grid-template-columns: 1fr 1fr; }
+  .note { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .live { font-size: 22px; font-weight: 700; }
+
+  /* ---- Çalma ekranı ---- */
+  .ring { position: fixed; inset: 0; z-index: 30; background: linear-gradient(180deg, #1b1b2f, #2b1d3a); color: #fff; overflow-y: auto; padding: calc(30px + env(safe-area-inset-top)) 22px 30px; }
+  .ring .inner { max-width: 460px; margin: 0 auto; text-align: center; }
+  .ring .clock { font-size: 72px; font-weight: 200; letter-spacing: -2px; font-variant-numeric: tabular-nums; }
+  .ring .rl { color: #c6c8dc; font-size: 18px; min-height: 26px; }
+  .ring .hint { color: #c6c8dc; font-size: 15px; margin-top: 18px; }
+  .ring .status { font-size: 22px; font-weight: 700; margin-top: 30px; color: #ffd54f; }
+  .ring .status.ok { color: #7be08f; }
+  .ring .lv { color: #c6c8dc; font-size: 14px; margin-top: 4px; }
+  .bar { height: 18px; border-radius: 9px; background: rgba(255,255,255,.15); overflow: hidden; margin: 18px 0 8px; }
+  .bar > div { height: 100%; width: 0; background: #7be08f; transition: width .2s linear; }
+  .ring .secs { font-size: 18px; }
+  .ring .em { margin-top: 44px; padding: 10px 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,.3); color: #fff; }
+  .ring input[type=number] { text-align: center; background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.25); margin: 8px 0; }
+  .ring .btn { background: #fff; color: #1b1b2f; }
+
+  #toast { position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #26262b; color: #fff; padding: 11px 16px; border-radius: 12px; font-size: 14px; z-index: 40; max-width: min(92vw, 440px); text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+  .install { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 6px 0 4px; font-size: 14px; }
+  .install .btn { width: auto; padding: 10px 16px; flex: none; }
+  .warnbox { background: var(--chip); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--muted); margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Alarmlar</h1>
+      <p id="nextInfo">Alarm yok</p>
+    </div>
+    <button class="icon-btn" id="openSettings" aria-label="Işık ayarları">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </header>
+
+  <div class="install hidden" id="installCard">
+    <span id="installText">Işık Alarmı'nı telefonuna uygulama olarak yükle.</span>
+    <button class="btn" id="installBtn">Yükle</button>
+  </div>
+
+  <main id="list" aria-label="Alarm listesi"></main>
+
+  <div class="warnbox">Alarm çalsın diye uygulama açık ve ekran açık kalmalı. Uygulamayı kapatırsan veya telefon uykuya geçerse alarm çalmaz. Alarm kuruluyken ekranın uyumasını engellemeye çalışırım.</div>
+</div>
+
+<button class="fab" id="fab" aria-label="Alarm ekle">
+  <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+</button>
+
+<div class="back hidden" id="back"></div>
+
+<!-- Alarm düzenleme paneli -->
+<section class="sheet hidden" id="editSheet" role="dialog" aria-modal="true" aria-labelledby="editTitle">
+  <h2 id="editTitle">Yeni alarm</h2>
+  <div class="field"><input type="time" id="eTime" value="07:00" aria-label="Alarm saati"></div>
+  <div class="field">
+    <span class="lbl">Tekrar günleri</span>
+    <div class="days" id="eDays"></div>
+    <div class="quick">
+      <button data-q="all">Her gün</button>
+      <button data-q="week">Hafta içi</button>
+      <button data-q="end">Hafta sonu</button>
+      <button data-q="none">Bir kez</button>
+    </div>
+    <div class="note" id="eDaysNote"></div>
+  </div>
+  <div class="field"><label for="eLabel">Etiket</label><input type="text" id="eLabel" maxlength="40" placeholder="Örn. İş, Sabah koşusu"></div>
+  <div class="btns">
+    <button class="btn" id="eSave">Kaydet</button>
+    <button class="btn ghost" id="eCancel">Vazgeç</button>
+    <button class="btn danger" id="eDelete">Alarmı sil</button>
+  </div>
+</section>
+
+<!-- Işık ayarları paneli -->
+<section class="sheet hidden" id="setSheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <h2 id="setTitle">Işık ayarları</h2>
+  <div class="field">
+    <label for="sSource">Işık kaynağı</label>
+    <select id="sSource">
+      <option value="sensor">Işık sensörü (Android Chrome)</option>
+      <option value="camera">Ön kamera (iPhone ve diğerleri)</option>
+      <option value="sim">Simülasyon (kaydırıcı, test için)</option>
+    </select>
+    <div class="note" id="sNote"></div>
+  </div>
+  <div class="field">
+    <label for="sThr">Eşik: <span id="sThrLabel"></span></label>
+    <input type="range" id="sThr" min="0" max="100">
+  </div>
+  <div class="field hidden" id="sSimBox">
+    <label for="sSim">Sanal ışık: <span id="sSimLabel"></span></label>
+    <input type="range" id="sSim" min="0" max="100">
+  </div>
+  <div class="field">
+    <label for="sHold">Kesintisiz ışık süresi (saniye)</label>
+    <input type="number" id="sHold" min="5" max="300" inputmode="numeric">
+  </div>
+  <div class="field">
+    <div class="lbl">Şu anki ışık</div>
+    <div class="live" id="sLive">—</div>
+  </div>
+  <div class="btns two">
+    <button class="btn ghost" id="sPreview">Ölçmeyi başlat</button>
+    <button class="btn ghost" id="sCalib">Şu anki ışığı eşik yap</button>
+  </div>
+  <div class="btns">
+    <button class="btn" id="sTest">Şimdi dene</button>
+    <button class="btn ghost" id="sClose">Kapat</button>
+  </div>
+</section>
+
+<!-- Çalma ekranı -->
+<section class="ring hidden" id="ring" aria-live="polite">
+  <div class="inner">
+    <div class="clock" id="rClock">--:--</div>
+    <div class="rl" id="rLabel"></div>
+    <div class="hint">Işığı aç veya perdeyi çek. Işık eşiğin üstünde <b><span class="holdSec">30</span> saniye</b> kesintisiz kalmalı.</div>
+    <div class="status" id="rStatus"></div>
+    <div class="lv" id="rLevel"></div>
+    <div class="bar"><div id="rFill"></div></div>
+    <div class="secs" id="rSecs"></div>
+    <div class="hidden" id="rSimBox" style="margin-top:18px">
+      <label for="rSim">Sanal ışık</label>
+      <input type="range" id="rSim" min="0" max="100" style="width:100%">
+    </div>
+    <button class="em" id="emBtn">Acil kapat</button>
+    <div class="hidden" id="emBox" style="margin-top:14px">
+      <div id="emQ"></div>
+      <input type="number" id="emA" inputmode="numeric" aria-label="Cevap">
+      <button class="btn" id="emGo">Kapat</button>
+    </div>
+  </div>
+</section>
+
+<div id="toast" class="hidden" role="status"></div>
+
+<script>
+(() => {
+  'use strict';
+  const qp = new URLSearchParams(location.search);
+  const $ = id => document.getElementById(id);
+  const DAYS = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+  const DAYS2 = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
+  const dayIdx = d => (d.getDay() + 6) % 7;          // 0 = Pazartesi
+  const pad = n => String(n).padStart(2, '0');
+
+  // ---------- Işık kaynakları ----------
+  const SOURCES = {
+    sensor: { name: 'lux', min: 10, max: 10000, log: true,
+      note: 'Telefonun gerçek ışık sensörünü kullanır. Chrome (Android) gerekir; bazı sürümlerde chrome://flags içinde "Generic Sensor Extra Classes" açık olmalı.' },
+    camera: { name: 'parlaklık', min: 0, max: 255, log: false,
+      note: 'Ön kameranın görüntü parlaklığını ölçer (0-255). Kamera izni ister. Kamera otomatik pozlama yaptığı için sensörden daha az güvenilirdir; telefonu yüzü tavana bakacak şekilde bırak.' },
+    sim: { name: 'birim', min: 0, max: 100, log: false,
+      note: 'Gerçek ölçüm yok; kaydırıcıyla ışığı sen taklit edersin. Mantığı denemek için.' }
+  };
+  const defaultSource = () =>
+    'AmbientLightSensor' in window ? 'sensor' : (navigator.mediaDevices ? 'camera' : 'sim');
+
+  // ---------- Kayıt ----------
+  const KEY = 'isik-alarmi-v1';
+  let data = { alarms: [], fired: {},
+    settings: { source: defaultSource(), pos: { sensor: 40, camera: 50, sim: 50 }, sim: 10, hold: 30 } };
+  try {
+    const d = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (d) {
+      data.alarms = Array.isArray(d.alarms) ? d.alarms : [];
+      data.fired = d.fired || {};
+      Object.assign(data.settings, d.settings || {});
+      data.settings.pos = Object.assign({ sensor: 40, camera: 50, sim: 50 }, (d.settings || {}).pos);
+    }
+  } catch (_) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} };
+  const S = data.settings;
+  const holdMs = () => (Number(qp.get('hold')) || S.hold || 30) * 1000;
+
+  const thrValue = (key = S.source) => {
+    const s = SOURCES[key], p = S.pos[key] / 100;
+    return s.log ? s.min * Math.pow(s.max / s.min, p) : s.min + (s.max - s.min) * p;
+  };
+  const posFromValue = (v, key = S.source) => {
+    const s = SOURCES[key], c = Math.min(Math.max(v, s.min), s.max);
+    const x = s.log ? Math.log(c / s.min) / Math.log(s.max / s.min) : (c - s.min) / (s.max - s.min);
+    return Math.round(x * 100);
+  };
+  const fmtLevel = v => Math.round(v) + ' ' + SOURCES[S.source].name;
+
+  // ---------- Işık okuma ----------
+  let level = 0, stopSource = null, activeSource = null;
+  let onLevel = () => {};
+  const setLevel = v => { level = v; onLevel(v); };
+
+  async function startSource() {
+    stopActiveSource();
+    const key = S.source;
+    activeSource = key;
+    if (key === 'sim') { setLevel(S.sim); return; }
+    if (key === 'sensor') {
+      if (!('AmbientLightSensor' in window)) {
+        activeSource = null;
+        throw new Error('Bu tarayıcıda ışık sensörü desteği yok. Ayarlardan kamerayı veya simülasyonu seç.');
+      }
+      try {
+        const sensor = new AmbientLightSensor({ frequency: 4 });
+        await new Promise((resolve, reject) => {
+          sensor.addEventListener('reading', () => setLevel(sensor.illuminance));
+          sensor.addEventListener('error', e => reject(e.error));
+          sensor.addEventListener('activate', resolve, { once: true });
+          sensor.start();
+        });
+        stopSource = () => sensor.stop();
+      } catch (e) {
+        activeSource = null;
+        throw new Error('Işık sensörü açılamadı (' + (e.name || e.message) + '). Ayarlardan kamerayı veya simülasyonu dene.');
+      }
+      return;
+    }
+    // kamera
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 64, height: 64 }, audio: false });
+    } catch (e) {
+      activeSource = null;
+      throw new Error('Kamera açılamadı: ' + (e.name || e.message));
+    }
+    const video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.srcObject = stream;
+    await video.play();
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const timer = setInterval(() => {
+      ctx.drawImage(video, 0, 0, 32, 32);
+      const d = ctx.getImageData(0, 0, 32, 32).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      setLevel(sum / (d.length / 4));
+    }, 250);
+    stopSource = () => { clearInterval(timer); stream.getTracks().forEach(t => t.stop()); };
+  }
+  function stopActiveSource() {
+    if (stopSource) { try { stopSource(); } catch (_) {} }
+    stopSource = null; activeSource = null;
+  }
+
+  // ---------- Ses ve titreşim ----------
+  let audioCtx = null, beepTimer = null;
+  function unlockAudio() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (_) {}
+  }
+  function beep() {
+    if (!audioCtx) return;
+    const t = audioCtx.currentTime;
+    for (let i = 0; i < 3; i++) {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'square'; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, t + i * 0.25);
+      g.gain.exponentialRampToValueAtTime(0.25, t + i * 0.25 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.25 + 0.18);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t + i * 0.25); o.stop(t + i * 0.25 + 0.2);
+    }
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  }
+  const startSound = () => { unlockAudio(); beep(); beepTimer = setInterval(beep, 1200); };
+  const stopSound = () => { clearInterval(beepTimer); beepTimer = null; if (navigator.vibrate) navigator.vibrate(0); };
+  document.addEventListener('pointerdown', unlockAudio, { once: true });
+
+  // ---------- Ekranı açık tut ----------
+  let wakeLock = null;
+  async function syncAwake() {
+    const need = ringing || data.alarms.some(a => a.on);
+    if (need && !wakeLock && 'wakeLock' in navigator) {
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      } catch (_) {}
+    } else if (!need && wakeLock) {
+      wakeLock.release().catch(() => {}); wakeLock = null;
+    }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncAwake(); });
+
+  // ---------- Alarm hesapları ----------
+  const dateKey = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  function nextOccurrence(a, from = new Date()) {
+    for (let d = 0; d < 8; d++) {
+      const t = new Date(from); t.setDate(t.getDate() + d); t.setHours(a.h, a.m, 0, 0);
+      if (t <= from) continue;
+      if (!a.days.length || a.days.includes(dayIdx(t))) return t;
+    }
+    return null;
+  }
+  function fmtDur(ms) {
+    const min = Math.ceil(ms / 60000);
+    if (min < 1) return '1 dakikadan az';
+    const d = Math.floor(min / 1440), h = Math.floor((min % 1440) / 60), m = min % 60;
+    return [d && d + ' gün', h && h + ' sa', m && m + ' dk'].filter(Boolean).join(' ');
+  }
+  // Geçmişte kalan saat için bugün çalmasın
+  function markPast(a) {
+    const t = new Date(); t.setHours(a.h, a.m, 0, 0);
+    if (new Date() >= t) data.fired[a.id] = dateKey(t) + ' ' + a.h + ':' + a.m;
+  }
+
+  function daysText(a) {
+    if (!a.days.length) return 'Bir kez';
+    if (a.days.length === 7) return 'Her gün';
+    if (a.days.join() === '0,1,2,3,4') return 'Hafta içi';
+    if (a.days.join() === '5,6') return 'Hafta sonu';
+    return a.days.map(i => DAYS[i]).join(', ');
+  }
+
+  // ---------- Liste ----------
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function render() {
+    const list = $('list');
+    list.textContent = '';
+    if (!data.alarms.length) {
+      const e = el('div', 'empty');
+      e.append(el('b', null, 'Henüz alarm yok'), 'Sağ alttaki + düğmesiyle ilk alarmını ekle.');
+      list.append(e);
+    }
+    [...data.alarms].sort((x, y) => x.h * 60 + x.m - (y.h * 60 + y.m)).forEach(a => {
+      const card = el('div', 'alarm' + (a.on ? '' : ' off'));
+      card.setAttribute('role', 'button'); card.tabIndex = 0;
+      card.setAttribute('aria-label', pad(a.h) + ':' + pad(a.m) + ' ' + (a.label || '') + ', düzenle');
+      const left = el('div');
+      left.append(el('div', 'time', pad(a.h) + ':' + pad(a.m)), el('div', 'label', a.label || ''));
+      const sw = el('button', 'sw');
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-checked', String(a.on));
+      sw.setAttribute('aria-label', 'Alarmı aç veya kapat');
+      sw.onclick = ev => { ev.stopPropagation(); toggle(a); };
+      const chips = el('div', 'chips');
+      if (!a.days.length) chips.append(el('span', 'once', 'Bir kez'));
+      else DAYS2.forEach((n, i) => chips.append(el('span', 'chip' + (a.days.includes(i) ? ' on' : ''), n)));
+      card.append(left, sw, chips);
+      card.onclick = () => openEdit(a);
+      card.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); openEdit(a); } };
+      list.append(card);
+    });
+    updateNext();
+  }
+  function updateNext() {
+    const now = new Date();
+    let best = null, bestA = null;
+    data.alarms.filter(a => a.on).forEach(a => {
+      const t = nextOccurrence(a, now);
+      if (t && (!best || t < best)) { best = t; bestA = a; }
+    });
+    $('nextInfo').textContent = best
+      ? 'Sonraki alarm: ' + DAYS[dayIdx(best)] + ' ' + pad(bestA.h) + ':' + pad(bestA.m) + ' · ' + fmtDur(best - now) + ' sonra'
+      : 'Açık alarm yok';
+  }
+
+  async function toggle(a) {
+    a.on = !a.on;
+    if (a.on) {
+      markPast(a); unlockAudio();
+      const t = nextOccurrence(a);
+      toast('Alarm ' + fmtDur(t - new Date()) + ' sonra çalacak');
+      verifySource();
+    }
+    save(); render(); syncAwake();
+  }
+  // Işık kaynağı çalışıyor mu diye alarm kurarken bir kez dene (kamera izni gibi)
+  async function verifySource() {
+    if (ringing || activeSource) return;
+    try {
+      await startSource();
+      setTimeout(() => { if (!ringing && $('setSheet').classList.contains('hidden')) stopActiveSource(); }, 1200);
+    } catch (e) { toast(e.message, 6000); }
+  }
+
+  // ---------- Panel yönetimi ----------
+  function openSheet(id) { $('back').classList.remove('hidden'); $(id).classList.remove('hidden'); }
+  function closeSheets() {
+    $('back').classList.add('hidden');
+    $('editSheet').classList.add('hidden');
+    if (!$('setSheet').classList.contains('hidden')) {
+      $('setSheet').classList.add('hidden');
+      if (!ringing) stopActiveSource();
+      onLevel = () => {};
+    }
+  }
+  $('back').onclick = closeSheets;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !ringing) closeSheets(); });
+
+  // ---------- Alarm düzenleme ----------
+  let draft = null;
+  function buildDays() {
+    const box = $('eDays'); box.textContent = '';
+    DAYS.forEach((n, i) => {
+      const b = el('button', 'day', n);
+      b.setAttribute('aria-pressed', String(draft.days.has(i)));
+      b.onclick = () => { draft.days.has(i) ? draft.days.delete(i) : draft.days.add(i); buildDays(); };
+      box.append(b);
+    });
+    $('eDaysNote').textContent = draft.days.size ? 'Seçili günlerde tekrar eder.' : 'Gün seçilmedi: bir sonraki saatte bir kez çalar.';
+  }
+  function openEdit(a) {
+    draft = { id: a ? a.id : null, days: new Set(a ? a.days : [0, 1, 2, 3, 4]) };
+    $('editTitle').textContent = a ? 'Alarmı düzenle' : 'Yeni alarm';
+    $('eTime').value = a ? pad(a.h) + ':' + pad(a.m) : '07:00';
+    $('eLabel').value = a ? a.label : '';
+    $('eDelete').classList.toggle('hidden', !a);
+    buildDays();
+    openSheet('editSheet');
+  }
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+    const q = b.dataset.q;
+    draft.days = new Set(q === 'all' ? [0, 1, 2, 3, 4, 5, 6] : q === 'week' ? [0, 1, 2, 3, 4] : q === 'end' ? [5, 6] : []);
+    buildDays();
+  });
+  $('fab').onclick = () => openEdit(null);
+  $('eCancel').onclick = closeSheets;
+  $('eSave').onclick = () => {
+    const [h, m] = ($('eTime').value || '').split(':').map(Number);
+    if (Number.isNaN(h) || Number.isNaN(m)) { toast('Bir saat seç'); return; }
+    const days = [...draft.days].sort((x, y) => x - y);
+    const label = $('eLabel').value.trim();
+    let a = data.alarms.find(x => x.id === draft.id);
+    if (a) Object.assign(a, { h, m, days, label, on: true });
+    else { a = { id: uid(), h, m, days, label, on: true }; data.alarms.push(a); }
+    markPast(a);
+    unlockAudio();
+    save(); closeSheets(); render(); syncAwake();
+    toast('Alarm ' + fmtDur(nextOccurrence(a) - new Date()) + ' sonra çalacak');
+    verifySource();
+  };
+  $('eDelete').onclick = () => {
+    data.alarms = data.alarms.filter(x => x.id !== draft.id);
+    save(); closeSheets(); render(); syncAwake();
+  };
+
+  // ---------- Işık ayarları ----------
+  function refreshSettingsUI() {
+    $('sSource').value = S.source;
+    $('sNote').textContent = SOURCES[S.source].note;
+    $('sThr').value = S.pos[S.source];
+    $('sThrLabel').textContent = fmtLevel(thrValue());
+    $('sSimBox').classList.toggle('hidden', S.source !== 'sim');
+    $('sSim').value = S.sim;
+    $('sSimLabel').textContent = fmtLevel(S.sim);
+    $('sHold').value = S.hold;
+    $('sLive').textContent = '—';
+    document.querySelectorAll('.holdSec').forEach(e => { e.textContent = holdMs() / 1000; });
+  }
+  $('openSettings').onclick = () => { refreshSettingsUI(); openSheet('setSheet'); };
+  $('sClose').onclick = closeSheets;
+  $('sSource').onchange = () => {
+    stopActiveSource();
+    S.source = $('sSource').value; save(); refreshSettingsUI();
+  };
+  $('sThr').oninput = () => { S.pos[S.source] = Number($('sThr').value); $('sThrLabel').textContent = fmtLevel(thrValue()); save(); };
+  $('sSim').oninput = () => {
+    S.sim = Number($('sSim').value); $('sSimLabel').textContent = fmtLevel(S.sim); save();
+    if (activeSource === 'sim') setLevel(S.sim);
+  };
+  $('sHold').onchange = () => {
+    S.hold = Math.min(300, Math.max(5, Number($('sHold').value) || 30)); $('sHold').value = S.hold; save();
+    document.querySelectorAll('.holdSec').forEach(e => { e.textContent = holdMs() / 1000; });
+  };
+  async function startPreview() {
+    onLevel = v => { $('sLive').textContent = fmtLevel(v); };
+    try { await startSource(); } catch (e) { toast(e.message, 6000); return false; }
+    return true;
+  }
+  $('sPreview').onclick = startPreview;
+  $('sCalib').onclick = async () => {
+    if (!activeSource && !(await startPreview())) return;
+    setTimeout(() => {
+      S.pos[S.source] = posFromValue(level); save();
+      $('sThr').value = S.pos[S.source]; $('sThrLabel').textContent = fmtLevel(thrValue());
+    }, 700);
+  };
+  $('sTest').onclick = () => {
+    const n = new Date();
+    closeSheets(); unlockAudio();
+    ring({ id: 'test', h: n.getHours(), m: n.getMinutes(), label: 'Deneme alarmı', days: [], on: false });
+  };
+
+  // ---------- Çalma ----------
+  let ringing = false, ringTimer = null, aboveSince = null, threshold = 0, sourceError = '';
+
+  async function ring(a) {
+    if (ringing) return;
+    ringing = true; aboveSince = null; sourceError = '';
+    threshold = thrValue();
+    closeSheets();
+    $('rClock').textContent = pad(a.h) + ':' + pad(a.m);
+    $('rLabel').textContent = a.label || 'Uyan!';
+    $('rSimBox').classList.toggle('hidden', S.source !== 'sim');
+    $('rSim').value = S.sim;
+    $('emBox').classList.add('hidden');
+    document.querySelectorAll('.holdSec').forEach(e => { e.textContent = holdMs() / 1000; });
+    $('ring').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    syncAwake();
+    startSound();
+    onLevel = () => {};
+    ringTimer = setInterval(tick, 250);
+    tick();
+    try { await startSource(); } catch (e) { sourceError = e.message; }
+  }
+
+  function tick() {
+    if (S.source === 'sim' && activeSource === 'sim') setLevel(Number($('rSim').value));
+    const now = performance.now();
+    const above = !!activeSource && level >= threshold;
+    aboveSince = above ? (aboveSince === null ? now : aboveSince) : null;   // altına düşerse sayaç sıfırlanır
+    const prog = aboveSince === null ? 0 : now - aboveSince;
+    const hold = holdMs();
+    $('rFill').style.width = Math.min(100, prog / hold * 100) + '%';
+    $('rSecs').textContent = Math.floor(prog / 1000) + ' / ' + hold / 1000 + ' sn';
+    $('rLevel').textContent = activeSource ? 'Işık: ' + fmtLevel(level) + ' / Eşik: ' + fmtLevel(threshold) : sourceError;
+    const st = $('rStatus');
+    if (!activeSource) { st.textContent = sourceError ? 'Işık ölçülemiyor, acil kapat kullan' : 'Işık sensörü açılıyor…'; st.className = 'status'; }
+    else if (above) { st.textContent = 'Işık yeterli, devam et…'; st.className = 'status ok'; }
+    else { st.textContent = 'Çok karanlık'; st.className = 'status'; }
+    const n = new Date(); $('rClock').textContent = pad(n.getHours()) + ':' + pad(n.getMinutes());
+    if (prog >= hold) dismiss();
+  }
+
+  function dismiss() {
+    ringing = false;
+    clearInterval(ringTimer); ringTimer = null;
+    stopSound(); stopActiveSource();
+    $('ring').classList.add('hidden');
+    document.body.style.overflow = '';
+    syncAwake(); render();
+  }
+
+  // Acil kapat: çarpma sorusu
+  let ea = 0, eb = 0;
+  $('emBtn').onclick = () => {
+    ea = 21 + Math.floor(Math.random() * 69); eb = 21 + Math.floor(Math.random() * 69);
+    $('emQ').textContent = 'Acil kapatmak için çöz: ' + ea + ' × ' + eb + ' = ?';
+    $('emA').value = ''; $('emBox').classList.remove('hidden');
+  };
+  $('emGo').onclick = () => { if (Number($('emA').value) === ea * eb) dismiss(); else toast('Yanlış cevap'); };
+
+  // ---------- Zamanlayıcı ----------
+  function checkAlarms() {
+    const now = new Date();
+    for (const a of data.alarms) {
+      if (!a.on) continue;
+      const t = new Date(now); t.setHours(a.h, a.m, 0, 0);
+      const diff = now - t;
+      if (diff < 0 || diff > 10 * 60000) continue;           // sekme yavaşlatılsa da 10 dk tolerans
+      if (a.days.length && !a.days.includes(dayIdx(t))) continue;
+      const key = dateKey(t) + ' ' + a.h + ':' + a.m;
+      if (data.fired[a.id] === key) continue;
+      data.fired[a.id] = key;
+      if (!a.days.length) a.on = false;                       // tek seferlik alarm çaldı, kapanır
+      save(); render();
+      ring(a);
+      break;
+    }
+  }
+  setInterval(() => { checkAlarms(); if (!ringing) updateNext(); }, 1000);
+
+  // ---------- Küçük bildirim ----------
+  let toastTimer = null;
+  function toast(msg, ms = 2600) {
+    const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
+  }
+
+  // ---------- Başlangıç ----------
+  document.querySelectorAll('.holdSec').forEach(e => { e.textContent = holdMs() / 1000; });
+  render(); syncAwake(); checkAlarms();
+  // ---------- PWA: kurulum ve çevrimdışı çalışma ----------
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  let installEvent = null;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); installEvent = e;
+    $('installText').textContent = 'Işık Alarmı\'nı telefonuna uygulama olarak yükle.';
+    $('installBtn').classList.remove('hidden');
+    $('installCard').classList.remove('hidden');
+  });
+  window.addEventListener('appinstalled', () => { installEvent = null; $('installCard').classList.add('hidden'); toast('Uygulama yüklendi'); });
+  $('installBtn').onclick = async () => {
+    if (!installEvent) return;
+    installEvent.prompt(); await installEvent.userChoice.catch(() => {}); installEvent = null;
+    $('installCard').classList.add('hidden');
+  };
+  if (isIOS && !standalone) {
+    // iPhone'da kurulum düğmesi yok; Safari menüsünden yapılır.
+    $('installText').textContent = 'Uygulama olarak yüklemek için Safari\'de Paylaş düğmesine, sonra "Ana Ekrana Ekle"ye dokun.';
+    $('installBtn').classList.add('hidden');
+    $('installCard').classList.remove('hidden');
+  }
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  window.__isikAlarm = { get ringing() { return ringing; }, get alarms() { return data.alarms; } }; // test kancası
+})();
+</script>
+</body>
+</html>

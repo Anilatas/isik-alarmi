@@ -1,9 +1,7 @@
 name: APK derle
 
 on:
-  workflow_dispatch:      # Actions sekmesinden "Run workflow" ile elle başlat
-  push:
-    branches: [main, master]
+  workflow_dispatch:      # Sadece elle başlatılır (Actions sekmesinden "Run workflow")
 
 permissions:
   contents: write         # APK'yı "Releases" bölümüne yüklemek için

@@ -1,0 +1,17 @@
+{
+  "name": "Işık Alarmı",
+  "short_name": "Işık Alarmı",
+  "description": "Alarmı kapatmak için ortam ışığının eşiğin üstünde kesintisiz kalmasını ister.",
+  "lang": "tr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f5f2",
+  "theme_color": "#e8590c",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

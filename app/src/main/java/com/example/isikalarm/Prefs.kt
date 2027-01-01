@@ -5,15 +5,9 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** Ayarlar ve ortak sabitler. */
+/** Işık ve ses ayarları. */
 object Prefs {
-    /** Işık eşiğin üstünde kesintisiz kalması gereken süre. */
-    const val HOLD_MS = 30_000L
-
     private const val FILE = "isik_alarm"
-    private const val K_HOUR = "hour"
-    private const val K_MIN = "minute"
-    private const val K_THRESHOLD = "threshold_lux"
 
     /** Kaydırıcı 0..100 arası, lux değeri 10..10000 arasında logaritmik. */
     fun luxFromProgress(p: Int): Float = (10.0 * 10.0.pow(p / 100.0 * 3.0)).toFloat()
@@ -25,22 +19,19 @@ object Prefs {
 
     private fun sp(c: Context) = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    fun hour(c: Context) = sp(c).getInt(K_HOUR, 7)
-    fun minute(c: Context) = sp(c).getInt(K_MIN, 0)
-    fun thresholdLux(c: Context) = sp(c).getFloat(K_THRESHOLD, 150f)
+    fun thresholdLux(c: Context): Float = sp(c).getFloat("threshold_lux", 150f)
+    fun saveThreshold(c: Context, lux: Float) = sp(c).edit().putFloat("threshold_lux", lux).apply()
 
-    fun alarmEnabled(c: Context) = sp(c).getBoolean("alarm_enabled", false)
-    fun alarmAt(c: Context) = sp(c).getLong("alarm_at", 0L)
+    /** Işığın eşiğin üstünde kesintisiz kalması gereken süre (saniye). */
+    fun holdSec(c: Context): Int = sp(c).getInt("hold_sec", 30)
+    fun saveHoldSec(c: Context, s: Int) = sp(c).edit().putInt("hold_sec", s).apply()
+    fun holdMs(c: Context): Long = holdSec(c) * 1000L
 
-    fun saveAlarm(c: Context, enabled: Boolean, atMillis: Long) {
-        sp(c).edit().putBoolean("alarm_enabled", enabled).putLong("alarm_at", atMillis).apply()
-    }
+    /** Alarm sesi (yüzde). Işık yokken bu seviyede çalar. */
+    fun volume(c: Context): Int = sp(c).getInt("vol", 100)
+    fun saveVolume(c: Context, v: Int) = sp(c).edit().putInt("vol", v).apply()
 
-    fun saveTime(c: Context, h: Int, m: Int) {
-        sp(c).edit().putInt(K_HOUR, h).putInt(K_MIN, m).apply()
-    }
-
-    fun saveThreshold(c: Context, lux: Float) {
-        sp(c).edit().putFloat(K_THRESHOLD, lux).apply()
-    }
+    /** Işık eşiğin üstüne çıkınca sesin yüzde kaç azalacağı. */
+    fun cut(c: Context): Int = sp(c).getInt("cut", 40)
+    fun saveCut(c: Context, v: Int) = sp(c).edit().putInt("cut", v).apply()
 }

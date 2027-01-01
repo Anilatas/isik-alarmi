@@ -25,16 +25,27 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 
 /**
- * Alarmı çalan ön plan servisi. Aynı zamanda ışık sensörünü dinler ve
- * ışık eşiğin üstünde HOLD_MS boyunca kesintisiz kalırsa alarmı kapatır.
+ * Alarmı çalan ön plan servisi. Aynı zamanda ışık sensörünü dinler:
+ * ışık eşiğin üstünde kesintisiz süre boyunca kalırsa alarmı kapatır,
+ * ışık varken sesi kısar, ışık yokken ayarlanan sesle çalar.
  */
 class AlarmService : Service(), SensorEventListener {
 
     companion object {
         const val ACTION_STOP = "com.example.isikalarm.STOP"
+        const val EXTRA_LABEL = "label"
+        const val EXTRA_TIME = "time"
         private const val CHANNEL_ID = "alarm"
         private const val NOTIF_ID = 1
         private const val TICK_MS = 250L
+
+        fun start(context: Context, label: String, time: String) {
+            context.startForegroundService(
+                Intent(context, AlarmService::class.java)
+                    .putExtra(EXTRA_LABEL, label)
+                    .putExtra(EXTRA_TIME, time)
+            )
+        }
 
         fun stop(context: Context) {
             context.startService(
@@ -51,20 +62,31 @@ class AlarmService : Service(), SensorEventListener {
     private var aboveSince = -1L
     private var running = false
 
+    private var holdMs = 30_000L
+    private var loudVol = 1f
+    private var cutFrac = 0.4f
+    private var curVol = 1f
+
     /**
-     * Işık sensörü sadece değer değişince olay üretir. Işık sabit kalırsa
-     * olay gelmez; bu yüzden son değeri saklayıp zamanlayıcıyla düzenli kontrol ediyoruz.
+     * Işık sensörü sadece değer değişince olay üretir. Işık sabit kalırsa olay gelmez;
+     * bu yüzden son değeri saklayıp zamanlayıcıyla düzenli kontrol ediyoruz.
      */
     private val tick = object : Runnable {
         override fun run() {
             if (!running) return
             val now = SystemClock.elapsedRealtime()
-            if (AlarmState.hasSensor && AlarmState.gotReading &&
+            val above = AlarmState.hasSensor && AlarmState.gotReading &&
                 AlarmState.lux >= AlarmState.thresholdLux
-            ) {
+
+            // Işık varken ses kısılır, ışık yokken veya gidince ayarlanan sese döner (yumuşak geçişle).
+            val target = if (above) loudVol * (1f - cutFrac) else loudVol
+            curVol += (target - curVol) * 0.3f
+            player?.setVolume(curVol, curVol)
+
+            if (above) {
                 if (aboveSince < 0) aboveSince = now
                 AlarmState.progressMs = now - aboveSince
-                if (AlarmState.progressMs >= Prefs.HOLD_MS) {
+                if (AlarmState.progressMs >= holdMs) {
                     dismiss()
                     return
                 }
@@ -87,9 +109,17 @@ class AlarmService : Service(), SensorEventListener {
         if (running) return START_NOT_STICKY
         running = true
 
+        AlarmState.label = intent?.getStringExtra(EXTRA_LABEL).orEmpty()
+        AlarmState.timeText = intent?.getStringExtra(EXTRA_TIME).orEmpty()
+
         // Önceki alarmdan kalan eski ışık değeri sayacı yanlışlıkla başlatmasın.
         AlarmState.lux = 0f
         AlarmState.gotReading = false
+
+        holdMs = Prefs.holdMs(this)
+        loudVol = Prefs.volume(this) / 100f
+        cutFrac = Prefs.cut(this) / 100f
+        curVol = loudVol
 
         startForegroundCompat()
         acquireWakeLock()
@@ -98,6 +128,7 @@ class AlarmService : Service(), SensorEventListener {
         startLightSensor()
 
         AlarmState.thresholdLux = Prefs.thresholdLux(this)
+        AlarmState.holdMs = holdMs
         AlarmState.progressMs = 0L
         AlarmState.active = true
         aboveSince = -1L
@@ -125,10 +156,11 @@ class AlarmService : Service(), SensorEventListener {
             Intent(this, AlarmActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val text = if (AlarmState.label.isBlank()) getString(R.string.notif_text) else AlarmState.label
         val notification = Notification.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle(getString(R.string.alarm_title))
-            .setContentText(getString(R.string.notif_text))
+            .setContentTitle(getString(R.string.wake_up))
+            .setContentText(text)
             .setCategory(Notification.CATEGORY_ALARM)
             .setOngoing(true)
             .setFullScreenIntent(openIntent, true)
@@ -165,6 +197,7 @@ class AlarmService : Service(), SensorEventListener {
             )
             setDataSource(this@AlarmService, uri)
             isLooping = true
+            setVolume(loudVol, loudVol)
             prepare()
             start()
         }

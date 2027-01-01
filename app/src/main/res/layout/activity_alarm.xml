@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#1B1B2F"
+    android:background="@drawable/bg_ring"
     android:fillViewport="true">
 
     <LinearLayout
@@ -12,68 +13,115 @@
         android:orientation="vertical"
         android:padding="24dp">
 
-        <TextView
+        <TextClock
+            android:id="@+id/ringClock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:text="@string/alarm_title"
-            android:textColor="#FFFFFF"
-            android:textSize="40sp"
+            android:layout_marginTop="28dp"
+            android:fontFamily="sans-serif-thin"
+            android:format12Hour="HH:mm"
+            android:format24Hour="HH:mm"
+            android:includeFontPadding="false"
+            android:textColor="@color/ring_text"
+            android:textSize="76sp" />
+
+        <TextView
+            android:id="@+id/ringLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/ring_muted"
+            android:textSize="19sp" />
+
+        <FrameLayout
+            android:layout_width="250dp"
+            android:layout_height="250dp"
+            android:layout_marginTop="36dp">
+
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/ringProgress"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:max="1000"
+                app:indicatorColor="@color/ring_ok"
+                app:indicatorSize="250dp"
+                app:trackColor="@color/ring_track"
+                app:trackCornerRadius="8dp"
+                app:trackThickness="14dp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/ringSeconds"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-light"
+                    android:includeFontPadding="false"
+                    android:text="0"
+                    android:textColor="@color/ring_text"
+                    android:textSize="68sp" />
+
+                <TextView
+                    android:id="@+id/ringOf"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/ring_muted"
+                    android:textSize="16sp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/ringStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:textColor="@color/ring_warn"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/alarmHint"
+            android:id="@+id/ringLux"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/ring_muted"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/ringHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="18dp"
             android:gravity="center"
-            android:textColor="#CCCCDD"
-            android:textSize="16sp" />
+            android:text="@string/alarm_hint"
+            android:textColor="@color/ring_muted"
+            android:textSize="15sp" />
 
-        <TextView
-            android:id="@+id/alarmStatus"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="40dp"
-            android:textColor="#FFD54F"
-            android:textSize="22sp" />
-
-        <TextView
-            android:id="@+id/alarmLux"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp" />
-
-        <ProgressBar
-            android:id="@+id/alarmProgress"
-            style="?android:attr/progressBarStyleHorizontal"
+        <View
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:max="1000" />
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
-        <TextView
-            android:id="@+id/alarmSeconds"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnEmergency"
+            style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textColor="#FFFFFF"
-            android:textSize="18sp" />
-
-        <Button
-            android:id="@+id/emergencyBtn"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="48dp"
-            android:text="@string/emergency" />
+            android:layout_marginTop="28dp"
+            android:text="@string/emergency"
+            android:textColor="@color/ring_muted" />
 
         <LinearLayout
             android:id="@+id/emergencyBox"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="8dp"
+            android:gravity="center_horizontal"
             android:orientation="vertical"
             android:visibility="gone">
 
@@ -81,21 +129,28 @@
                 android:id="@+id/emergencyQuestion"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="#FFFFFF"
+                android:textColor="@color/ring_text"
                 android:textSize="18sp" />
 
             <EditText
                 android:id="@+id/emergencyAnswer"
-                android:layout_width="match_parent"
+                android:layout_width="180dp"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:hint="@string/emergency_answer"
+                android:importantForAutofill="no"
                 android:inputType="number"
-                android:textColor="#FFFFFF" />
+                android:textColor="@color/ring_text"
+                android:textColorHint="@color/ring_muted" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/emergencySubmit"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/emergency_submit" />
+                android:layout_marginTop="8dp"
+                android:text="@string/emergency_submit"
+                app:backgroundTint="@color/primary" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

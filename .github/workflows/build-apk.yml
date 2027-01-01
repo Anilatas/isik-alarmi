@@ -22,7 +22,14 @@ jobs:
         with:
           gradle-version: 8.9
       - name: Release APK derle
-        run: gradle assembleRelease --no-daemon
+        shell: bash
+        run: gradle assembleRelease --no-daemon 2>&1 | tee build.log
+      - name: Hata ayrintilarini goster
+        if: failure()
+        shell: bash
+        run: |
+          msg=$(grep -E "^e: |error:|What went wrong|Execution failed|AAPT|\.xml:[0-9]+" -A2 build.log | head -70 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Derleme hatasi::${msg}"
       - name: APK adını düzenle
         run: cp app/build/outputs/apk/release/app-release.apk IsikAlarm.apk
       - uses: actions/upload-artifact@v4

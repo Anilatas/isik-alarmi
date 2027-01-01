@@ -34,6 +34,7 @@
     <string name="app_settings">Uygulama ayarlarını aç</string>
     <string name="ready_ok">Her şey hazır</string>
     <string name="ready_missing_warning">Eksik izinler var, alarm güvenilir çalmayabilir. "Eksik izinleri tamamla"ya bas.</string>
+    <string name="battery_hint">Listeden Işık Alarmı'nı bul ve "Optimize etme"yi seç</string>
     <string name="notif_channel">Alarm</string>
     <string name="notif_text">Alarm çalıyor, ışığı aç</string>
 </resources>

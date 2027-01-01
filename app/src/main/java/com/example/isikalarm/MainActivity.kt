@@ -159,12 +159,11 @@ class MainActivity : Activity(), SensorEventListener {
                     Uri.parse("package:$packageName")
                 )
             )
-            !batteryOk() -> openSettings(
-                Intent(
-                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:$packageName")
-                )
-            )
+            !batteryOk() -> {
+                // Özel izin gerektirmeyen ayar ekranı: listeden uygulamayı bulup "Optimize etme" seç.
+                Toast.makeText(this, R.string.battery_hint, Toast.LENGTH_LONG).show()
+                openSettings(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
             else -> Toast.makeText(this, R.string.ready_ok, Toast.LENGTH_SHORT).show()
         }
     }

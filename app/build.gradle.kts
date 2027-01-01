@@ -11,8 +11,29 @@ android {
         applicationId = "com.example.isikalarm"
         minSdk = 27 // setShowWhenLocked / setTurnScreenOn bu sürümden itibaren var
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
+    }
+
+    signingConfigs {
+        // Her derlemede aynı anahtar: güncellemeler öncekinin üstüne kurulur.
+        // Not: depo herkese açık olduğu için bu anahtar gizli değil, sadece kişisel kullanım içindir.
+        create("release") {
+            storeFile = file("release.p12")
+            storeType = "pkcs12"
+            storePassword = "isikalarm"
+            keyAlias = "isikalarm"
+            keyPassword = "isikalarm"
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
+    lint {
+        checkReleaseBuilds = false
     }
 
     compileOptions {

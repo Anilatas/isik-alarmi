@@ -106,6 +106,14 @@
   #toast { position: fixed; left: 50%; bottom: calc(100px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #26262b; color: #fff; padding: 11px 16px; border-radius: 12px; font-size: 14px; z-index: 40; max-width: min(92vw, 440px); text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
   .install { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin: 6px 0 4px; font-size: 14px; }
   .install .btn { width: auto; padding: 10px 16px; flex: none; }
+  .hbtns { display: flex; gap: 8px; }
+  .night { position: fixed; inset: 0; z-index: 25; background: #000; color: #3d3d3d; display: grid; place-items: center; text-align: center; padding: 24px; }
+  .night .nclock { font-size: 88px; font-weight: 200; letter-spacing: -2px; font-variant-numeric: tabular-nums; color: #474747; }
+  .night .nnext { font-size: 15px; color: #383838; margin-top: 4px; }
+  .night .nwarn { margin-top: 22px; font-size: 14px; color: #7a5200; max-width: 320px; margin-left: auto; margin-right: auto; }
+  .night .nhelp { margin-top: 22px; font-size: 13px; color: #2e2e2e; max-width: 320px; margin-left: auto; margin-right: auto; }
+  .night .nexit { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 10px 18px; border-radius: 12px; border: 1px solid #2a2a2a; color: #3a3a3a; font-size: 13px; background: transparent; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .night .nexit.holding { border-color: #5a5a5a; color: #777; }
   .warnbox { background: var(--chip); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--muted); margin-top: 14px; }
 </style>
 </head>
@@ -116,9 +124,12 @@
       <h1>Alarmlar</h1>
       <p id="nextInfo">Alarm yok</p>
     </div>
-    <button class="icon-btn" id="openSettings" aria-label="Işık ayarları">
+    <div class="hbtns">
+      <button class="icon-btn" id="openNight" aria-label="Gece modu"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+      <button class="icon-btn" id="openSettings" aria-label="Işık ayarları">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
+    </div>
   </header>
 
   <div class="install hidden" id="installCard">
@@ -128,12 +139,22 @@
 
   <main id="list" aria-label="Alarm listesi"></main>
 
-  <div class="warnbox">Uygulamayı son uygulamalardan kapatma. Ekran kapalıyken alarm çalmaya çalışır, ama ışığı ölçebilmek için ekranı açıp uygulamayı ön plana getirmen gerekir. Alarm kuruluyken ekranın uyumasını engellemeye çalışırım.</div>
+  <div class="warnbox">En güvenilir yol: telefonu şarja tak ve ay simgesinden Gece modunu aç. Ekran (simsiyah ve sönük) açık kalır, alarm ve ışık ölçümü sorunsuz çalışır, pil bitmez. Her ihtimale karşı Saat uygulamasına da birkaç dakika sonrasına yedek bir alarm kur. Alarm kuruluyken ekranın uyumasını engellemeye çalışırım.</div>
 </div>
 
 <button class="fab" id="fab" aria-label="Alarm ekle">
   <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
 </button>
+
+<section class="night hidden" id="night" aria-label="Gece modu">
+  <div id="nInner">
+    <div class="nclock" id="nClock">--:--</div>
+    <div class="nnext" id="nNext"></div>
+    <div class="nwarn hidden" id="nWarn">Telefon şarjda değil. Ekran gece boyunca açık kalacağı için şarja tak.</div>
+    <div class="nhelp">Telefonu ekranı yukarı bakacak şekilde, ışık sensörünü kapatmadan bırak. Alarm çalınca ışığı aç.</div>
+  </div>
+  <button class="nexit" id="nExit">Çıkmak için basılı tut</button>
+</section>
 
 <div class="back hidden" id="back"></div>
 
@@ -197,9 +218,9 @@
   <div class="field">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
       <span class="lbl" style="margin:0">Arka plan modu</span>
-      <button class="sw" id="sBg" role="switch" aria-checked="true" aria-label="Arka plan modu"></button>
+      <button class="sw" id="sBg" role="switch" aria-checked="false" aria-label="Arka plan modu"></button>
     </div>
-    <div class="note">Alarm kuruluyken duyulmayacak kadar hafif bir ses çalıp uygulamanın arka planda ve ekran kapalıyken de uyanık kalmasına çalışır. Pili biraz daha harcar. Telefonun pil ayarı uygulamayı kısıtlıyorsa işe yaramaz: Ayarlar'da bu uygulama için pil kısıtlamasını kaldır ve son uygulamalar ekranında uygulamayı kilitle (menü adları telefona göre değişir).</div>
+    <div class="note">Pil tüketir, o yüzden kapalı gelir ve önerilmez. Bunun yerine şarjdayken Gece modunu kullan. Açarsan alarm kuruluyken duyulmayacak kadar hafif bir ses çalıp uygulamanın ekran kapalıyken uyanık kalmasına çalışır. Telefonun pil ayarı uygulamayı kısıtlıyorsa işe yaramaz.</div>
   </div>
   <div class="field">
     <div class="lbl">Şu anki ışık</div>
@@ -269,7 +290,7 @@
   // ---------- Kayıt ----------
   const KEY = 'isik-alarmi-v1';
   let data = { alarms: [], fired: {},
-    settings: { source: defaultSource(), pos: { sensor: 40, sim: 50 }, sim: 10, hold: 30, vol: 100, cut: 40, bg: true } };
+    settings: { source: defaultSource(), pos: { sensor: 40, sim: 50 }, sim: 10, hold: 30, vol: 100, cut: 40, bg: false }, ver: 2 };
   try {
     const d = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (d) {
@@ -277,6 +298,7 @@
       data.fired = d.fired || {};
       Object.assign(data.settings, d.settings || {});
       data.settings.pos = Object.assign({ sensor: 40, sim: 50 }, (d.settings || {}).pos);
+      if ((d.ver || 1) < 2) data.settings.bg = false;   // eski sürümde açıktı; pil yediği için kapatıldı
     }
   } catch (_) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) {} };
@@ -398,6 +420,45 @@
   }
   keep.addEventListener('pause', () => { if (keepWanted) keep.play().catch(() => {}); });
 
+  // ---------- Gece modu ----------
+  // Telefon şarjdayken ekranı simsiyah ve açık tutar: sayfa görünür kaldığı için ne zamanlayıcı
+  // yavaşlar ne de ışık sensörü susar. Ek arka plan işi gerekmez.
+  let nightOn = false, nightTimer = null, exitTimer = null, battery = null;
+  function updateNight() {
+    const n = new Date();
+    $('nClock').textContent = pad(n.getHours()) + ':' + pad(n.getMinutes());
+    $('nNext').textContent = $('nextInfo').textContent;
+    const m = n.getMinutes();     // ekranda iz kalmasın diye saat dakikada bir hafifçe kayar
+    $('nInner').style.transform = 'translate(' + ((m % 7) - 3) * 7 + 'px,' + ((m % 5) - 2) * 7 + 'px)';
+    $('nWarn').classList.toggle('hidden', !(battery && battery.charging === false));
+  }
+  async function openNight() {
+    if (!data.alarms.some(a => a.on)) { toast('Önce bir alarm kur'); return; }
+    unlockAudio(); askNotify();
+    nightOn = true;
+    $('night').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (_) {}
+    syncAwake(); verifySource();
+    updateNight(); clearInterval(nightTimer); nightTimer = setInterval(updateNight, 1000);
+    try {
+      battery = battery || await navigator.getBattery();
+      battery.onchargingchange = updateNight; updateNight();
+    } catch (_) {}
+  }
+  function closeNight() {
+    nightOn = false; clearInterval(nightTimer); nightTimer = null;
+    $('night').classList.add('hidden');
+    if (!ringing) document.body.style.overflow = '';
+    try { if (document.fullscreenElement) document.exitFullscreen(); } catch (_) {}
+  }
+  $('openNight').onclick = openNight;
+  const exitBtn = $('nExit');
+  const startExit = e => { e.preventDefault(); exitBtn.classList.add('holding'); exitTimer = setTimeout(closeNight, 900); };
+  const stopExit = () => { clearTimeout(exitTimer); exitBtn.classList.remove('holding'); };
+  exitBtn.addEventListener('pointerdown', startExit);
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => exitBtn.addEventListener(ev, stopExit));
+
   // ---------- Bildirim (ekran kapalıyken alarmı ekrana getirir) ----------
   function askNotify() {
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
@@ -505,7 +566,7 @@
     if (a.on) {
       markPast(a); unlockAudio(); askNotify();
       const t = nextOccurrence(a);
-      toast('Alarm ' + fmtDur(t - new Date()) + ' sonra çalacak');
+      toast('Alarm ' + fmtDur(t - new Date()) + ' sonra çalacak. Gece için telefonu şarja takıp ay simgesine dokun.', 5000);
       verifySource();
     }
     save(); render(); syncAwake();
@@ -572,7 +633,7 @@
     markPast(a);
     unlockAudio(); askNotify();
     save(); closeSheets(); render(); syncAwake();
-    toast('Alarm ' + fmtDur(nextOccurrence(a) - new Date()) + ' sonra çalacak');
+    toast('Alarm ' + fmtDur(nextOccurrence(a) - new Date()) + ' sonra çalacak. Gece için telefonu şarja takıp ay simgesine dokun.', 5000);
     verifySource();
   };
   $('eDelete').onclick = () => {
@@ -694,6 +755,7 @@
     $('ring').classList.add('hidden');
     document.body.style.overflow = '';
     syncAwake(); render();
+    if (nightOn) closeNight();
   }
 
   // Acil kapat: çarpma sorusu
@@ -764,6 +826,7 @@
   }
 
   window.__isikAlarm = { get ringing() { return ringing; }, get alarms() { return data.alarms; },
+    get night() { return nightOn; },
     get gain() { return master ? master.gain.value : null; }, get keepPlaying() { return !keep.paused; } }; // test kancası
 })();
 </script>

@@ -44,10 +44,10 @@
     <string name="hold_value">%1$d saniye</string>
     <string name="sound_title">Ses</string>
     <string name="volume_value">Alarm sesi: %%%1$d</string>
-    <string name="cut_value">Işık gelince sesi kıs: %%%1$d</string>
-    <string name="sound_note">Işık eşiğin üstüne çıkınca ses bu kadar azalır. Işık gidince veya hiç ışık yokken alarm tam ayarladığın sesle çalar. Telefonun alarm sesini de aç.</string>
+    <string name="light_vol_value">Işık varken ses: %%%1$d</string>
+    <string name="sound_note">Alarm ilk çaldığında ve ortam karanlıkken “Alarm sesi” düzeyinde çalar. Işık eşiğin üstüne çıkınca ses “Işık varken ses” düzeyine iner, ışık gidince tekrar yükselir. Telefonun alarm sesini de açık tut.</string>
     <string name="test_sound">Sesi dene</string>
-    <string name="ready_title">Arka planda çalışma</string>
+    <string name="ready_title">İzinler</string>
     <string name="chk_sensor">Işık sensörü var</string>
     <string name="chk_notif">Bildirim izni</string>
     <string name="chk_fsi">Kilit ekranında tam ekran açma izni</string>
@@ -74,4 +74,13 @@
     <string name="emergency_wrong">Yanlış cevap</string>
     <string name="notif_channel">Alarm</string>
     <string name="notif_text">Alarm çalıyor, ışığı aç</string>
+    <string name="tone_title">Alarm melodisi</string>
+    <string name="tone_system">Sistem sesleri</string>
+    <string name="tone_file">Dosyadan / başka uygulamadan</string>
+    <string name="tone_default">Telefonun varsayılan alarm sesi</string>
+    <string name="tone_current">Seçili: %1$s</string>
+    <string name="tone_pick_title">Alarm sesi seç</string>
+    <string name="tone_pick_file_title">Ses dosyası seç</string>
+    <string name="tone_error">Bu ses açılamadı, varsayılan ses kullanılacak.</string>
+    <string name="perms_all_ok">Tüm izinler verildi</string>
 </resources>

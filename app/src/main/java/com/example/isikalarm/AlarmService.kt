@@ -12,9 +12,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -64,7 +62,7 @@ class AlarmService : Service(), SensorEventListener {
 
     private var holdMs = 30_000L
     private var loudVol = 1f
-    private var cutFrac = 0.4f
+    private var lightVol = 0.4f
     private var curVol = 1f
 
     /**
@@ -78,8 +76,8 @@ class AlarmService : Service(), SensorEventListener {
             val above = AlarmState.hasSensor && AlarmState.gotReading &&
                 AlarmState.lux >= AlarmState.thresholdLux
 
-            // Işık varken ses kısılır, ışık yokken veya gidince ayarlanan sese döner (yumuşak geçişle).
-            val target = if (above) loudVol * (1f - cutFrac) else loudVol
+            // Işık varken ayarlanan 'ışık varken ses' düzeyine iner, ışık yokken veya gidince alarm sesine döner (yumuşak geçişle).
+            val target = if (above) minOf(lightVol, loudVol) else loudVol
             curVol += (target - curVol) * 0.3f
             player?.setVolume(curVol, curVol)
 
@@ -118,7 +116,7 @@ class AlarmService : Service(), SensorEventListener {
 
         holdMs = Prefs.holdMs(this)
         loudVol = Prefs.volume(this) / 100f
-        cutFrac = Prefs.cut(this) / 100f
+        lightVol = Prefs.lightVolume(this) / 100f
         curVol = loudVol
 
         startForegroundCompat()
@@ -186,20 +184,10 @@ class AlarmService : Service(), SensorEventListener {
     }
 
     private fun startSound() {
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        player = MediaPlayer().apply {
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            )
-            setDataSource(this@AlarmService, uri)
-            isLooping = true
-            setVolume(loudVol, loudVol)
-            prepare()
-            start()
+        player = try {
+            Sound.create(this, loudVol).first.apply { start() }
+        } catch (e: Exception) {
+            null
         }
     }
 

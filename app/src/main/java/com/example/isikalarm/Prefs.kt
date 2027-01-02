@@ -31,7 +31,11 @@ object Prefs {
     fun volume(c: Context): Int = sp(c).getInt("vol", 100)
     fun saveVolume(c: Context, v: Int) = sp(c).edit().putInt("vol", v).apply()
 
-    /** Işık eşiğin üstüne çıkınca sesin yüzde kaç azalacağı. */
-    fun cut(c: Context): Int = sp(c).getInt("cut", 40)
-    fun saveCut(c: Context, v: Int) = sp(c).edit().putInt("cut", v).apply()
+    /** Işık varken çalma düzeyi (%). Alarm sesinden yüksek olamaz. */
+    fun lightVolume(c: Context): Int = minOf(sp(c).getInt("vol_light", 40), volume(c))
+    fun saveLightVolume(c: Context, v: Int) = sp(c).edit().putInt("vol_light", v).apply()
+
+    /** Seçilen alarm melodisi (null = telefonun varsayılanı). */
+    fun tone(c: Context): String? = sp(c).getString("tone", null)
+    fun saveTone(c: Context, uri: String?) = sp(c).edit().putString("tone", uri).apply()
 }

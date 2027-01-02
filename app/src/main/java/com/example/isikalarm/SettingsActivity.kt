@@ -4,12 +4,17 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.widget.ImageButton
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -23,7 +28,11 @@ class SettingsActivity : AppCompatActivity(), SensorEventListener {
     private lateinit var liveLux: TextView
     private lateinit var holdLabel: TextView
     private lateinit var volLabel: TextView
-    private lateinit var cutLabel: TextView
+    private lateinit var lightVolLabel: TextView
+    private lateinit var lightVolSlider: Slider
+    private lateinit var volSlider: Slider
+    private lateinit var toneCurrent: TextView
+    private lateinit var fixPerms: MaterialButton
     private lateinit var readiness: TextView
     private lateinit var thresholdSlider: Slider
 
@@ -34,6 +43,50 @@ class SettingsActivity : AppCompatActivity(), SensorEventListener {
     private val handler = Handler(Looper.getMainLooper())
     private var testPlayer: MediaPlayer? = null
 
+    private val systemPicker =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+            if (r.resultCode != RESULT_OK) return@registerForActivityResult
+            val uri: Uri? = r.data?.let {
+                if (Build.VERSION.SDK_INT >= 33) {
+                    it.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    it.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                }
+            }
+            // null = "varsayılan" seçildi
+            Prefs.saveTone(this, uri?.toString())
+            refreshTone()
+        }
+
+    private val filePicker =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: Exception) {
+                // kalıcı izin verilmediyse yine de dene
+            }
+            Prefs.saveTone(this, uri.toString())
+            refreshTone()
+        }
+
+    private fun pickSystemTone() {
+        val current = Prefs.tone(this)?.let { Uri.parse(it) }
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, getString(R.string.tone_pick_title))
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, Sound.defaultUri())
+            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current ?: Sound.defaultUri())
+        systemPicker.launch(intent)
+    }
+
+    private fun refreshTone() {
+        toneCurrent.text = getString(R.string.tone_current, Sound.title(this))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
@@ -42,7 +95,9 @@ class SettingsActivity : AppCompatActivity(), SensorEventListener {
         liveLux = findViewById(R.id.liveLux)
         holdLabel = findViewById(R.id.holdLabel)
         volLabel = findViewById(R.id.volLabel)
-        cutLabel = findViewById(R.id.cutLabel)
+        lightVolLabel = findViewById(R.id.lightVolLabel)
+        toneCurrent = findViewById(R.id.toneCurrent)
+        fixPerms = findViewById(R.id.btnFixPerms)
         readiness = findViewById(R.id.readiness)
         thresholdSlider = findViewById(R.id.thresholdSlider)
 
@@ -65,22 +120,36 @@ class SettingsActivity : AppCompatActivity(), SensorEventListener {
             if (fromUser) Prefs.saveHoldSec(this, value.toInt())
         }
 
-        // Ses
-        val volSlider = findViewById<Slider>(R.id.volSlider)
+        // Ses: normal (karanlıkta) düzey ve ışık varken düzey
+        volSlider = findViewById(R.id.volSlider)
+        lightVolSlider = findViewById(R.id.lightVolSlider)
         volSlider.value = (Prefs.volume(this) / 5 * 5).coerceIn(10, 100).toFloat()
+        lightVolSlider.value = (Prefs.lightVolume(this) / 5 * 5).coerceIn(5, 100).toFloat()
         volLabel.text = getString(R.string.volume_value, volSlider.value.toInt())
+        lightVolLabel.text = getString(R.string.light_vol_value, lightVolSlider.value.toInt())
         volSlider.addOnChangeListener { _, value, fromUser ->
             volLabel.text = getString(R.string.volume_value, value.toInt())
-            if (fromUser) Prefs.saveVolume(this, value.toInt())
+            if (fromUser) {
+                Prefs.saveVolume(this, value.toInt())
+                // Işık varken ses, alarm sesinden yüksek olamaz.
+                if (lightVolSlider.value > value) lightVolSlider.value = value
+            }
+        }
+        lightVolSlider.addOnChangeListener { _, value, fromUser ->
+            lightVolLabel.text = getString(R.string.light_vol_value, value.toInt())
+            if (fromUser) {
+                val v = minOf(value, volSlider.value)
+                if (v != value) lightVolSlider.value = v
+                Prefs.saveLightVolume(this, v.toInt())
+            }
         }
 
-        val cutSlider = findViewById<Slider>(R.id.cutSlider)
-        cutSlider.value = (Prefs.cut(this) / 5 * 5).coerceIn(0, 80).toFloat()
-        cutLabel.text = getString(R.string.cut_value, cutSlider.value.toInt())
-        cutSlider.addOnChangeListener { _, value, fromUser ->
-            cutLabel.text = getString(R.string.cut_value, value.toInt())
-            if (fromUser) Prefs.saveCut(this, value.toInt())
+        // Melodi
+        findViewById<MaterialButton>(R.id.btnToneSystem).setOnClickListener { pickSystemTone() }
+        findViewById<MaterialButton>(R.id.btnToneFile).setOnClickListener {
+            filePicker.launch(arrayOf("audio/*"))
         }
+        refreshTone()
 
         findViewById<MaterialButton>(R.id.btnUseCurrent).setOnClickListener {
             val p = Prefs.progressFromLux(currentLux)
@@ -108,6 +177,8 @@ class SettingsActivity : AppCompatActivity(), SensorEventListener {
             sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
         readiness.text = Readiness.checklist(this)
+        // Tüm izinler verildiyse 'eksik izinleri tamamla' butonu görünmez.
+        fixPerms.visibility = if (Readiness.permissionsOk(this)) View.GONE else View.VISIBLE
     }
 
     override fun onPause() {
@@ -129,22 +200,15 @@ class SettingsActivity : AppCompatActivity(), SensorEventListener {
 
     private fun playTestSound() {
         stopTestSound()
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        val vol = Prefs.volume(this) / 100f
-        testPlayer = MediaPlayer().apply {
-            setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            )
-            setDataSource(this@SettingsActivity, uri)
-            setVolume(vol, vol)
-            prepare()
-            start()
+        try {
+            val (mp, fellBack) = Sound.create(this, Prefs.volume(this) / 100f)
+            testPlayer = mp
+            mp.start()
+            if (fellBack) Toast.makeText(this, R.string.tone_error, Toast.LENGTH_SHORT).show()
+            handler.postDelayed({ stopTestSound() }, 3000L)
+        } catch (e: Exception) {
+            Toast.makeText(this, R.string.tone_error, Toast.LENGTH_SHORT).show()
         }
-        handler.postDelayed({ stopTestSound() }, 2500L)
     }
 
     private fun stopTestSound() {
